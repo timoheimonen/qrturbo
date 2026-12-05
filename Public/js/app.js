@@ -184,10 +184,15 @@ function setupThemeSelector() {
     });
 }
 
+let appTextEncoder = null;
+
 function getUtf8Bytes(value) {
     const text = String(value);
     if (typeof TextEncoder !== 'undefined') {
-        return new TextEncoder().encode(text);
+        if (!appTextEncoder || appTextEncoder.ctor !== TextEncoder) {
+            appTextEncoder = { ctor: TextEncoder, instance: new TextEncoder() };
+        }
+        return appTextEncoder.instance.encode(text);
     }
 
     const encoded = unescape(encodeURIComponent(text));

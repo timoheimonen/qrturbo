@@ -6,7 +6,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <meta name="mobile-web-app-capable" content="yes">
     <meta name="robots" content="index, follow">
-{{head}}
+{{headMeta}}
     <script>
         // English pages open in the visitor's own language: a language chosen
         // earlier wins, otherwise the first supported browser language.
@@ -42,11 +42,11 @@
     </script>
 
     <!-- Favicon Configuration -->
-    <link rel="icon" type="image/png" sizes="192x192" href="/android-chrome-192x192.png?v=2.0.1">
-    <link rel="icon" type="image/png" sizes="512x512" href="/android-chrome-512x512.png?v=2.0.1">
-    <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png?v=2.0.1">
-    <link rel="icon" href="/favicon.ico?v=2.0.1" type="image/x-icon">
-    <link rel="manifest" href="/manifest.json?v=2.0.1">
+    <link rel="icon" type="image/png" sizes="192x192" href="/android-chrome-192x192.png?v=2.0.2">
+    <link rel="icon" type="image/png" sizes="512x512" href="/android-chrome-512x512.png?v=2.0.2">
+    <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png?v=2.0.2">
+    <link rel="icon" href="/favicon.ico?v=2.0.2" type="image/x-icon">
+    <link rel="manifest" href="/manifest.json?v=2.0.2">
     <meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)">
     <meta name="theme-color" content="#0d0d0d" media="(prefers-color-scheme: dark)">
     <script>
@@ -60,12 +60,13 @@
             document.documentElement.dataset.theme = 'light';
         }
     </script>
-    <!-- Local CSS: shell first, then one stylesheet per feature area -->
-    <link rel="stylesheet" href="/css/styles.css?v=2.0.1">
-    <link rel="stylesheet" href="/css/stage.css?v=2.0.1">
-    <link rel="stylesheet" href="/css/design.css?v=2.0.1">
-    <link rel="stylesheet" href="/css/scan.css?v=2.0.1">
-    <link rel="stylesheet" href="/css/batch.css?v=2.0.1">
+    <!-- Local CSS: critical shell and above-the-fold styles first, scan deferred -->
+    <link rel="stylesheet" href="/css/styles.css?v=2.0.2">
+    <link rel="stylesheet" href="/css/stage.css?v=2.0.2">
+    <link rel="stylesheet" href="/css/design.css?v=2.0.2">
+    <link rel="preload" href="/css/scan.css?v=2.0.2" as="style" fetchpriority="low" onload="this.onload=null;this.rel='stylesheet'">
+    <noscript><link rel="stylesheet" href="/css/scan.css?v=2.0.2"></noscript>
+{{headExtra}}
 </head>
 
 <body>
@@ -924,7 +925,7 @@
                     <div class="logo-upload-area">
                         <button type="button" id="logo-select-btn" class="secondary-btn small-btn" data-i18n="actions.chooseLogo">Choose image</button>
                         <div id="logo-preview" class="logo-preview" hidden>
-                            <img id="logo-preview-img" alt="">
+                            <img id="logo-preview-img" alt="" width="48" height="48" decoding="async">
                         </div>
                         <span id="logo-filename" class="logo-filename"></span>
                         <button type="button" id="logo-remove-btn" class="icon-btn" aria-label="Remove logo" data-i18n-aria-label="aria.removeLogo" hidden><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M6 6l12 12M18 6 6 18"></path></svg></button>
@@ -1214,7 +1215,7 @@
     <!-- Phone quick bar: shown while the preview card is scrolled out of view -->
     <div id="mobile-bar" class="mobile-bar" role="region" aria-label="Quick download" data-i18n-aria-label="aria.mobileBar" hidden>
         <button type="button" id="mobile-thumb-btn" class="mobile-thumb-btn" aria-label="Show the QR code" data-i18n-aria-label="mobile.showPreview">
-            <img id="mobile-thumb" class="mobile-thumb" alt="" width="48" height="48">
+            <img id="mobile-thumb" class="mobile-thumb" alt="" width="48" height="48" decoding="async">
         </button>
         <button type="button" id="mobile-download-btn" class="primary-btn mobile-download-btn">
             <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M12 3v12M7 10l5 5 5-5"></path><path d="M4 21h16"></path></svg>
@@ -1342,25 +1343,29 @@
         </div>
     </dialog>
 
+    <script type="speculationrules">
+    {"prefetch":[{"where":{"and":[{"href_matches":"/*"},{"not":{"selector_matches":"[href^=\"#\"], [download], [target=\"_blank\"], [aria-current=\"page\"], [aria-current=\"true\"]"}}]},"eagerness":"moderate"}]}
+    </script>
+
     <!-- External JavaScript, in dependency order -->
-    <script src="/js/i18n/core.js?v=2.0.1" defer></script>
-    <script src="/js/qr-code-styling.min.js?v=2.0.1" defer></script>
-    <script src="/js/lib/bytes.js?v=2.0.1" defer></script>
-    <script src="/js/lib/color.js?v=2.0.1" defer></script>
-    <script src="/js/lib/capacity.js?v=2.0.1" defer></script>
-    <script src="/js/lib/payloads.js?v=2.0.1" defer></script>
-    <script src="/js/lib/rules.js?v=2.0.1" defer></script>
-    <script src="/js/lib/presets.js?v=2.0.1" defer></script>
-    <script src="/js/lib/svg.js?v=2.0.1" defer></script>
-    <script src="/js/frame.js?v=2.0.1" defer></script>
-    <script src="/js/qr-engine.js?v=2.0.1" defer></script>
-    <script src="/js/ui/kit.js?v=2.0.1" defer></script>
-    <script src="/js/exporter.js?v=2.0.1" defer></script>
-    <script src="/js/scan.js?v=2.0.1" defer></script>
-    <script src="/js/ui/design.js?v=2.0.1" defer></script>
-    <script src="/js/ui/export.js?v=2.0.1" defer></script>
-    <script src="/js/app.js?v=2.0.1" defer></script>
-    <script src="/js/controller.js?v=2.0.1" defer></script>
+    <script src="/js/i18n/core.js?v=2.0.2" defer></script>{{localeScript}}
+    <script src="/js/qr-code-styling.min.js?v=2.0.2" defer fetchpriority="high"></script>
+    <script src="/js/lib/bytes.js?v=2.0.2" defer></script>
+    <script src="/js/lib/color.js?v=2.0.2" defer></script>
+    <script src="/js/lib/capacity.js?v=2.0.2" defer></script>
+    <script src="/js/lib/payloads.js?v=2.0.2" defer></script>
+    <script src="/js/lib/rules.js?v=2.0.2" defer></script>
+    <script src="/js/lib/presets.js?v=2.0.2" defer></script>
+    <script src="/js/lib/svg.js?v=2.0.2" defer></script>
+    <script src="/js/frame.js?v=2.0.2" defer></script>
+    <script src="/js/qr-engine.js?v=2.0.2" defer></script>
+    <script src="/js/ui/kit.js?v=2.0.2" defer></script>
+    <script src="/js/exporter.js?v=2.0.2" defer></script>
+    <script src="/js/scan.js?v=2.0.2" defer></script>
+    <script src="/js/ui/design.js?v=2.0.2" defer></script>
+    <script src="/js/ui/export.js?v=2.0.2" defer></script>
+    <script src="/js/app.js?v=2.0.2" defer></script>
+    <script src="/js/controller.js?v=2.0.2" defer fetchpriority="high"></script>
 </body>
 
 </html>

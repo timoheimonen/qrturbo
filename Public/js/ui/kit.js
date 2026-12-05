@@ -22,6 +22,7 @@
     const KEYBOARD_CLASS = 'is-keyboard';
 
     const scriptLoads = new Map();
+    const styleLoads = new Map();
     const disclosures = new WeakMap();
     const numberFormats = new Map();
     const toasts = [];
@@ -79,18 +80,73 @@
         return numberFormats.get(key);
     }
 
-    // --- Script loading ---
+    // --- Script and stylesheet loading, task scheduling ---
+
+    /**
+     * @description Yields to the main thread so the browser can handle pending
+     * input and paint, using scheduler.yield() when available.
+     */
+    function yieldToMain() {
+        const scheduler = globalThis.scheduler;
+        if (scheduler && typeof scheduler.yield === 'function') {
+            return scheduler.yield();
+        }
+        return new Promise(resolve => setTimeout(resolve, 0));
+    }
+
+    /**
+     * @description Schedules a low-priority background task with
+     * scheduler.postTask('background'), falling back to requestIdleCallback
+     * or setTimeout. Returns { cancel() }.
+     */
+    function scheduleBackground(fn, o = {}) {
+        const scheduler = globalThis.scheduler;
+        if (scheduler && typeof scheduler.postTask === 'function') {
+            const controller = typeof AbortController === 'function' ? new AbortController() : null;
+            const opts = controller
+                ? { priority: 'background', signal: controller.signal }
+                : { priority: 'background' };
+            let cancelled = false;
+            Promise.resolve(scheduler.postTask(() => {
+                if (!cancelled) return fn();
+                return undefined;
+            }, opts)).catch(() => {});
+            return {
+                cancel() {
+                    cancelled = true;
+                    controller?.abort();
+                }
+            };
+        }
+
+        if (typeof requestIdleCallback === 'function') {
+            const id = requestIdleCallback(fn, { timeout: o.timeout || 2000 });
+            return {
+                cancel() {
+                    if (typeof cancelIdleCallback === 'function') cancelIdleCallback(id);
+                }
+            };
+        }
+
+        const timer = setTimeout(fn, o.delay || 1);
+        return {
+            cancel() {
+                clearTimeout(timer);
+            }
+        };
+    }
 
     /**
      * @description Loads a classic script once. Repeated calls for the same
      * path share one promise; a failed load can be retried.
      */
-    function loadScript(path) {
+    function loadScript(path, o = {}) {
         if (!scriptLoads.has(path)) {
             scriptLoads.set(path, new Promise((resolve, reject) => {
                 const script = document.createElement('script');
                 script.src = `${path}${ASSET_VERSION_QUERY}`;
                 script.async = true;
+                if (o && o.fetchPriority) script.fetchPriority = o.fetchPriority;
                 script.onload = () => resolve();
                 script.onerror = () => {
                     scriptLoads.delete(path);
@@ -101,6 +157,28 @@
             }));
         }
         return scriptLoads.get(path);
+    }
+
+    /**
+     * @description Loads a stylesheet once. Repeated calls for the same path
+     * share one promise; a failed load can be retried.
+     */
+    function loadStylesheet(path) {
+        if (!styleLoads.has(path)) {
+            styleLoads.set(path, new Promise((resolve, reject) => {
+                const link = document.createElement('link');
+                link.rel = 'stylesheet';
+                link.href = `${path}${ASSET_VERSION_QUERY}`;
+                link.onload = () => resolve();
+                link.onerror = () => {
+                    styleLoads.delete(path);
+                    link.remove();
+                    reject(new Error(`Stylesheet failed to load: ${path}`));
+                };
+                document.head.appendChild(link);
+            }));
+        }
+        return styleLoads.get(path);
     }
 
     // --- Announcements ---
@@ -708,19 +786,43 @@
         if (!card || !stage || !column?.style || typeof getComputedStyle !== 'function') return;
         state.previewFit = true;
 
+        let updateFrame = null;
+        let clipFrame = null;
+        const scheduleRaf = typeof requestAnimationFrame === 'function'
+            ? fn => requestAnimationFrame(fn)
+            : fn => {
+                fn();
+                return null;
+            };
+
         const updateClip = () => {
+            clipFrame = null;
             const hidden = column.scrollHeight - column.clientHeight - column.scrollTop;
             column.classList.toggle('is-clipped', hidden > 1);
         };
+        const scheduleClip = () => {
+            if (clipFrame !== null) return;
+            clipFrame = scheduleRaf(updateClip);
+        };
         const update = () => {
-            const chrome = card.getBoundingClientRect().height - stage.getBoundingClientRect().height;
+            updateFrame = null;
+            const cardHeight = card.getBoundingClientRect().height;
+            const stageHeight = stage.getBoundingClientRect().height;
+            const hidden = column.scrollHeight - column.clientHeight - column.scrollTop;
+            const chrome = cardHeight - stageHeight;
             const value = `${Math.max(0, Math.ceil(chrome))}px`;
             if (column.style.getPropertyValue('--preview-chrome') !== value) {
                 column.style.setProperty('--preview-chrome', value);
+                scheduleClip();
+            } else {
+                column.classList.toggle('is-clipped', hidden > 1);
             }
-            updateClip();
         };
-        const observer = new ResizeObserver(update);
+        const scheduleUpdate = () => {
+            if (updateFrame !== null) return;
+            updateFrame = scheduleRaf(update);
+        };
+        const observer = new ResizeObserver(scheduleUpdate);
         const observeParts = parent => Array.from(parent.children).forEach(part => {
             if (part === stage) return;
             // The children of a display: contents wrapper are the card's parts.
@@ -732,8 +834,8 @@
         });
         observeParts(card);
         // Breakpoints on the window height change the card padding alone.
-        globalThis.addEventListener?.('resize', update);
-        column.addEventListener('scroll', updateClip, { passive: true });
+        globalThis.addEventListener?.('resize', scheduleUpdate);
+        column.addEventListener('scroll', scheduleClip, { passive: true });
         update();
     }
 
@@ -764,6 +866,9 @@
         disclosure,
         dropzone,
         loadScript,
+        loadStylesheet,
+        yieldToMain,
+        scheduleBackground,
         saveBlob,
         copyText,
         formatNumber,

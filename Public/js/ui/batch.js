@@ -101,7 +101,15 @@
     }
 
     function yieldToBrowser() {
-        return new Promise(resolve => setTimeout(resolve));
+        const ui = kit();
+        if (ui && typeof ui.yieldToMain === 'function') return ui.yieldToMain();
+        return new Promise(resolve => setTimeout(resolve, 0));
+    }
+
+    function now() {
+        return typeof performance !== 'undefined' && typeof performance.now === 'function'
+            ? performance.now()
+            : Date.now();
     }
 
     /**
@@ -557,24 +565,33 @@
     /**
      * @description The highest QR version any row needs at the design's
      * level, for "Make all codes the same size". Rows that do not fit are
-     * left out; they fail on their own later.
+     * left out; they fail on their own later. Yields every 50 ms on large
+     * batches to keep the main thread responsive.
      */
-    function largestVersion(items, type, design) {
+    async function largestVersion(items, type, design, signal) {
         const capacity = globalThis.QRTurboCapacity;
         const bytes = globalThis.QRTurboBytes;
         if (!capacity || !bytes) return undefined;
         const ecl = effectiveEcl(design, type);
         const floor = Number.isInteger(design.minVersion) && design.minVersion >= 1 ? design.minVersion : 1;
         let largest = 0;
-        items.forEach(item => {
-            if (!item.built.ok) return;
-            try {
-                const analysis = capacity.analyze(bytes.byteString(item.built.payload), ecl, floor);
-                if (analysis.fits && analysis.version > largest) largest = analysis.version;
-            } catch (error) {
-                // The row reports its own error when it runs.
+        let deadline = now() + 50;
+        for (let index = 0; index < items.length; index += 1) {
+            if (signal && signal.aborted) throw abortError();
+            const item = items[index];
+            if (item.built.ok) {
+                try {
+                    const analysis = capacity.analyze(bytes.byteString(item.built.payload), ecl, floor);
+                    if (analysis.fits && analysis.version > largest) largest = analysis.version;
+                } catch (error) {
+                    // The row reports its own error when it runs.
+                }
             }
-        });
+            if (now() >= deadline) {
+                await untilAborted(yieldToBrowser(), signal);
+                deadline = now() + 50;
+            }
+        }
         return largest || undefined;
     }
 
@@ -618,16 +635,23 @@
             { fallbackPrefix: 'row-', numbers: job.numbers, extensions }
         );
         const fields = fieldsFor(job.type);
-        const items = job.rows.map((cells, index) => {
+        const items = new Array(job.rows.length);
+        let deadline = now() + 50;
+        for (let index = 0; index < job.rows.length; index += 1) {
+            if (signal.aborted) throw abortError();
             let built;
             try {
-                built = Payloads.build(job.type, globalThis.QRTurboCsv.rowValues(cells, job.mapping, fields));
+                built = Payloads.build(job.type, globalThis.QRTurboCsv.rowValues(job.rows[index], job.mapping, fields));
             } catch (error) {
                 built = { ok: false, errorKey: 'alerts.generationError' };
             }
-            return { row: job.numbers[index], name: `${names[index]}.${ext}`, built };
-        });
-        const minVersion = job.sameSize ? largestVersion(items, job.type, job.design) : undefined;
+            items[index] = { row: job.numbers[index], name: `${names[index]}.${ext}`, built };
+            if (now() >= deadline) {
+                await untilAborted(yieldToBrowser(), signal);
+                deadline = now() + 50;
+            }
+        }
+        const minVersion = job.sameSize ? await largestVersion(items, job.type, job.design, signal) : undefined;
         const zip = globalThis.QRTurboZip.writer({ blobParts: true, date: job.date });
         const manifest = [MANIFEST_HEADER];
         const errors = [];

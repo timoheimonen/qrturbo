@@ -5,6 +5,14 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/).
 
+## [2.0.2] - 2026-12-05
+
+### Changed
+
+- Faster initial page loads: critical stylesheets load ahead of metadata, non-critical scan styles are deferred, batch mode CSS and scripts load in parallel on demand, and non-English pages load their translations directly without a follow-up request.
+- Faster repeat visits and page navigation: the service worker serves version-matched static assets directly from cache, and same-origin links use moderate prefetch speculation rules.
+- Smoother rendering and responsiveness: off-screen informational sections defer layout and paint with CSS `content-visibility: auto`, preview updates stay contained inside the stage without layout thrashing or redundant SVG blob round-trips, preset thumbnails render lazily in the background, and large batch runs yield cleanly with `scheduler.yield()`.
+
 ## [2.0.1] - 2026-10-23
 
 ### Changed

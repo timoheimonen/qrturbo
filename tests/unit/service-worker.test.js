@@ -55,7 +55,7 @@ function cloned(response) {
   return typeof response.clone === 'function' ? response.clone() : response;
 }
 
-function makeHarness({ cacheNames = [], fetchImpl, cachePutError = false } = {}) {
+function makeHarness({ cacheNames = [], fetchImpl, cachePutError = false, search = '' } = {}) {
   const listeners = new Map();
   const stores = new Map();
   const deletedCaches = [];
@@ -125,7 +125,7 @@ function makeHarness({ cacheNames = [], fetchImpl, cachePutError = false } = {})
   };
 
   const self = {
-    location: { origin },
+    location: { origin, search },
     addEventListener(type, listener) {
       listeners.set(type, listener);
     },
@@ -430,4 +430,28 @@ test('pages ask the worker to keep themselves and their language home offline', 
     [`${origin}/ja/`, `${origin}/ja/wifi-qr-code/`]
   );
   assert.ok(harness.networkRequests.every(request => request.cache === 'no-cache'));
+});
+
+test('version-matched precached assets are served CacheFirst without network requests', async () => {
+  const { cacheName } = extractWorkerMetadata();
+  const harness = makeHarness({
+    cacheNames: [cacheName],
+    search: '?v=2.0.2',
+    fetchImpl: async request => new Response(`NETWORK:${new URL(request.url).search}`, { status: 200 })
+  });
+  const cache = await harness.caches.open(cacheName);
+  await cache.put('/js/app.js', new Response('CACHED APP'));
+
+  const matched = await harness.dispatchFetch(new Request(`${origin}/js/app.js?v=2.0.2`));
+  assert.equal(await matched.text(), 'CACHED APP');
+  assert.equal(harness.networkRequests.length, 0);
+
+  // Mismatched or unversioned requests still revalidate online.
+  const mismatched = await harness.dispatchFetch(new Request(`${origin}/js/app.js?v=2.0.3`));
+  assert.equal(await mismatched.text(), 'NETWORK:?v=2.0.3');
+  assert.equal(harness.networkRequests.length, 1);
+
+  const unversioned = await harness.dispatchFetch(new Request(`${origin}/js/app.js`));
+  assert.equal(await unversioned.text(), 'NETWORK:');
+  assert.equal(harness.networkRequests.length, 2);
 });

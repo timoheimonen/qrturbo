@@ -53,7 +53,10 @@
         thumbSignature: '',
         thumbPending: '',
         thumbWarned: false,
-        thumbUrls: new Map()
+        thumbVisible: false,
+        thumbObserver: null,
+        thumbUrls: new Map(),
+        percentFormats: new Map()
     };
 
     // --- Small helpers ---
@@ -97,13 +100,22 @@
     function formatPercent(fraction) {
         try {
             const lang = document.documentElement.lang || 'en';
-            return new Intl.NumberFormat(lang, { style: 'percent', maximumFractionDigits: 0 }).format(fraction);
+            let format = state.percentFormats.get(lang);
+            if (!format) {
+                format = new Intl.NumberFormat(lang, { style: 'percent', maximumFractionDigits: 0 });
+                state.percentFormats.set(lang, format);
+            }
+            return format.format(fraction);
         } catch (error) {
             return `${Math.round(fraction * 100)}%`;
         }
     }
 
     function requestIdle(callback) {
+        const ui = globalThis.QRTurboUI;
+        if (ui && typeof ui.scheduleBackground === 'function') {
+            return ui.scheduleBackground(callback, { timeout: 2000 });
+        }
         if (typeof requestIdleCallback === 'function') {
             return { idle: requestIdleCallback(callback, { timeout: 2000 }) };
         }
@@ -112,6 +124,10 @@
 
     function cancelIdle(handle) {
         if (!handle) return;
+        if (typeof handle.cancel === 'function') {
+            handle.cancel();
+            return;
+        }
         if (handle.idle !== undefined && typeof cancelIdleCallback === 'function') cancelIdleCallback(handle.idle);
         if (handle.timer !== undefined) clearTimeout(handle.timer);
     }
@@ -561,6 +577,7 @@
     }
 
     function scheduleThumbnails(delay) {
+        if (!state.thumbVisible) return;
         clearTimeout(state.thumbTimer);
         cancelIdle(state.thumbIdle);
         state.thumbIdle = null;
@@ -570,6 +587,23 @@
                 renderThumbnails().catch(error => console.warn('Preset thumbnails failed:', error));
             });
         }, delay);
+    }
+
+    function observeThumbnails() {
+        const picker = state.els && state.els.presetPicker;
+        if (!picker || typeof IntersectionObserver !== 'function') {
+            state.thumbVisible = true;
+            scheduleThumbnails(0);
+            return;
+        }
+        state.thumbObserver = new IntersectionObserver(entries => {
+            if (!entries.some(entry => entry.isIntersecting)) return;
+            state.thumbVisible = true;
+            state.thumbObserver?.disconnect();
+            state.thumbObserver = null;
+            scheduleThumbnails(0);
+        }, { rootMargin: '300px 0px' });
+        state.thumbObserver.observe(picker);
     }
 
     // --- Colors ---
@@ -891,7 +925,7 @@
         syncControls(design, true);
         applyHexLabels();
         renderLogoMessages();
-        scheduleThumbnails(0);
+        observeThumbnails();
     }
 
     const api = {

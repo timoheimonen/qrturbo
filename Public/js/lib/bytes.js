@@ -14,6 +14,7 @@
 
     let crcTable = null;
     let base64Lookup = null;
+    let textEncoder = null;
 
     // Accepts bytes from any realm (worker, iframe, Node vm): instanceof
     // alone misses those, so ArrayBuffer is also recognized by its tag.
@@ -33,7 +34,12 @@
      */
     function utf8(text) {
         const value = String(text);
-        if (typeof TextEncoder === 'function') return new TextEncoder().encode(value);
+        if (typeof TextEncoder === 'function') {
+            if (!textEncoder || textEncoder.ctor !== TextEncoder) {
+                textEncoder = { ctor: TextEncoder, instance: new TextEncoder() };
+            }
+            return textEncoder.instance.encode(value);
+        }
 
         const out = [];
         for (let i = 0; i < value.length; i++) {

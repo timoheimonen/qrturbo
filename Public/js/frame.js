@@ -129,8 +129,22 @@ function fitFrameFontSize(text, fontSize, maxWidth, measureWidth) {
     return Math.max(1, Math.floor(fontSize * (maxWidth / measured)));
 }
 
+const frameMeasureContexts = new WeakMap();
+
 function measureFrameText(text, fontSize) {
-    const context = document.createElement('canvas').getContext('2d');
+    let context = null;
+    if (typeof document !== 'undefined' && typeof document.createElement === 'function') {
+        context = frameMeasureContexts.get(document.createElement);
+        if (!context) {
+            const canvas = document.createElement('canvas');
+            if (canvas) {
+                canvas.width = 1;
+                canvas.height = 1;
+                context = canvas.getContext?.('2d') || null;
+                if (context) frameMeasureContexts.set(document.createElement, context);
+            }
+        }
+    }
     if (!context) return 0;
     context.font = getFrameFont(fontSize);
     return context.measureText(text).width;

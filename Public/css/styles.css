@@ -558,6 +558,12 @@ html:lang(ko) .display {
     color: var(--muted);
 }
 
+.hero .eyebrow,
+.hero .display,
+.hero .lead {
+    overflow-wrap: break-word;
+}
+
 .trust-list {
     display: flex;
     flex-wrap: wrap;
@@ -1834,6 +1840,7 @@ body.has-mobile-bar .toast-region {
     background: var(--toast-bg);
     color: var(--toast-fg);
     box-shadow: 0 8px 28px rgba(0, 0, 0, 0.22);
+    contain: layout style;
     pointer-events: auto;
     animation: toastIn 0.18s ease-out;
     transition: opacity 0.15s ease, transform 0.15s ease;
@@ -1992,6 +1999,8 @@ html:has(> body.has-mobile-bar) {
     padding-top: 56px;
     padding-bottom: 56px;
     border-top: 1px solid var(--border);
+    content-visibility: auto;
+    contain-intrinsic-block-size: auto 18rem;
 }
 
 .steps {
@@ -2043,6 +2052,7 @@ html:has(> body.has-mobile-bar) {
     grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
     gap: 40px;
     align-items: start;
+    contain-intrinsic-block-size: auto 28rem;
 }
 
 .display-small {
@@ -2096,6 +2106,7 @@ html:has(> body.has-mobile-bar) {
     grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
     gap: 40px;
     align-items: start;
+    contain-intrinsic-block-size: auto 24rem;
 }
 
 .about-text {
@@ -2114,6 +2125,7 @@ html:has(> body.has-mobile-bar) {
     grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
     gap: 40px;
     align-items: start;
+    contain-intrinsic-block-size: auto 34rem;
 }
 
 .compare-table {
@@ -2178,6 +2190,7 @@ html:has(> body.has-mobile-bar) {
     grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
     gap: 40px;
     align-items: start;
+    contain-intrinsic-block-size: auto 36rem;
 }
 
 .faq-list {
@@ -2263,6 +2276,11 @@ html:has(> body.has-mobile-bar) {
 }
 
 /* ── Footer ── */
+
+.site-footer {
+    content-visibility: auto;
+    contain-intrinsic-block-size: auto 7rem;
+}
 
 footer {
     display: flex;
@@ -2609,7 +2627,7 @@ body.content-page footer {
     }
 
     .display {
-        font-size: 1.65rem;
+        font-size: clamp(1.4rem, 7vw, 1.65rem);
     }
 
     .lead {
@@ -2992,6 +3010,11 @@ body.content-page footer {
     .toast-region,
     #batch-dialog {
         display: none !important;
+    }
+
+    .info,
+    .site-footer {
+        content-visibility: visible;
     }
 
     .preview {

@@ -65,12 +65,21 @@
         return typeof currentLang === 'string' && currentLang ? currentLang : 'en';
     }
 
+    const numberFormats = new Map();
+
     function formatNumber(value, options) {
-        try {
-            return new Intl.NumberFormat(language(), options).format(value);
-        } catch (error) {
-            return new Intl.NumberFormat('en', options).format(value);
+        const lang = language();
+        const key = `${lang}|${JSON.stringify(options || {})}`;
+        let format = numberFormats.get(key);
+        if (!format) {
+            try {
+                format = new Intl.NumberFormat(lang, options);
+            } catch (error) {
+                format = new Intl.NumberFormat('en', options);
+            }
+            numberFormats.set(key, format);
         }
+        return format.format(value);
     }
 
     function formatUnit(value, unit, maximumFractionDigits) {
@@ -200,6 +209,10 @@
     }
 
     function whenIdle() {
+        const ui = globalThis.QRTurboUI;
+        if (ui && typeof ui.scheduleBackground === 'function') {
+            return new Promise(resolve => ui.scheduleBackground(() => resolve(), { timeout: 2000 }));
+        }
         return new Promise(resolve => {
             if (typeof requestIdleCallback === 'function') {
                 requestIdleCallback(() => resolve(), { timeout: 2000 });
@@ -215,7 +228,7 @@
             const load = typeof globalThis.jsQR === 'function'
                 ? Promise.resolve()
                 : (ui && typeof ui.loadScript === 'function'
-                    ? ui.loadScript('/js/vendor/jsqr.js')
+                    ? ui.loadScript('/js/vendor/jsqr.js', { fetchPriority: 'low' })
                     : Promise.reject(new Error('No script loader')));
             decoder.mainReady = load
                 .then(() => typeof globalThis.jsQR === 'function')
@@ -753,8 +766,22 @@
      * @description Wires the badge and the issue list to the app events.
      * Pages without the badge (privacy, terms) are left alone.
      */
+    function ensureScanStylesheet() {
+        if (typeof document.querySelector !== 'function') return;
+        const preload = document.querySelector('link[rel="preload"][href*="/css/scan.css"]');
+        if (!preload) return;
+        const activate = () => {
+            if (preload.rel === 'preload') preload.rel = 'stylesheet';
+        };
+        if (document.readyState === 'complete') activate();
+        else if (typeof window !== 'undefined' && typeof window.addEventListener === 'function') {
+            window.addEventListener('load', activate, { once: true });
+        }
+    }
+
     function init(app) {
         if (view.app || !app || typeof document === 'undefined') return;
+        ensureScanStylesheet();
         const badge = document.getElementById('scan-badge');
         const label = document.getElementById('scan-badge-label');
         const panel = document.getElementById('scan-warnings');

@@ -66,8 +66,8 @@ function loadKit({ lang = 'en', navigator = {}, withDocument = true, globals = {
 
 test('kit exposes the documented API as a frozen global', () => {
   const { ui } = loadKit();
-  for (const name of ['init', 'toast', 'announce', 'disclosure', 'dropzone', 'loadScript', 'saveBlob',
-    'copyText', 'formatNumber', 'formatLength', 'formatDistance']) {
+  for (const name of ['init', 'toast', 'announce', 'disclosure', 'dropzone', 'loadScript', 'loadStylesheet',
+    'yieldToMain', 'scheduleBackground', 'saveBlob', 'copyText', 'formatNumber', 'formatLength', 'formatDistance']) {
     assert.equal(typeof ui[name], 'function', name);
   }
   assert.ok(Object.isFrozen(ui));
@@ -96,6 +96,97 @@ test('loadScript appends the versioned script once and shares the promise', asyn
   assert.equal(appended[0].async, true);
   appended[0].onload();
   await first;
+});
+
+test('loadScript sets fetchPriority when given', async () => {
+  const { ui, appended } = loadKit();
+  const loading = ui.loadScript('/js/lib/csv.js', { fetchPriority: 'high' });
+  assert.equal(appended[0].fetchPriority, 'high');
+  appended[0].onload();
+  await loading;
+});
+
+test('loadStylesheet appends the versioned link once, deduplicates and retries failures', async () => {
+  const { ui, appended } = loadKit();
+  const first = ui.loadStylesheet('/css/batch.css');
+  const second = ui.loadStylesheet('/css/batch.css');
+  assert.equal(first, second);
+  assert.equal(appended.length, 1);
+  assert.equal(appended[0].tagName, 'LINK');
+  assert.equal(appended[0].rel, 'stylesheet');
+  assert.equal(appended[0].href, '/css/batch.css?v=2.0.0');
+  appended[0].onerror();
+  await assert.rejects(first, /batch\.css/);
+  assert.equal(appended[0].removed, true);
+
+  const retry = ui.loadStylesheet('/css/batch.css');
+  assert.notEqual(retry, first);
+  assert.equal(appended.length, 2);
+  appended[1].onload();
+  await retry;
+});
+
+test('yieldToMain uses scheduler.yield when available and falls back to setTimeout', async () => {
+  let yielded = 0;
+  const { ui } = loadKit({
+    globals: {
+      scheduler: {
+        yield: () => {
+          yielded += 1;
+          return Promise.resolve('yielded');
+        }
+      }
+    }
+  });
+  assert.equal(await ui.yieldToMain(), 'yielded');
+  assert.equal(yielded, 1);
+
+  const fallback = loadKit();
+  const pending = fallback.ui.yieldToMain();
+  assert.equal(fallback.timers.length, 1);
+  assert.equal(fallback.timers[0].ms, 0);
+  fallback.timers[0].fn();
+  await pending;
+});
+
+test('scheduleBackground uses scheduler.postTask when available, supports cancel and falls back', () => {
+  const tasks = [];
+  let aborted = false;
+  const { ui } = loadKit({
+    globals: {
+      AbortController: class {
+        constructor() {
+          this.signal = { aborted: false };
+        }
+        abort() {
+          this.signal.aborted = true;
+          aborted = true;
+        }
+      },
+      scheduler: {
+        postTask: (fn, opts) => {
+          tasks.push({ fn, opts });
+          return Promise.reject(new Error('AbortError'));
+        }
+      }
+    }
+  });
+  let ran = 0;
+  const handle = ui.scheduleBackground(() => { ran += 1; });
+  assert.equal(tasks.length, 1);
+  assert.equal(tasks[0].opts.priority, 'background');
+  handle.cancel();
+  assert.equal(aborted, true);
+  tasks[0].fn();
+  assert.equal(ran, 0);
+
+  const fallback = loadKit();
+  let fallbackRan = 0;
+  fallback.ui.scheduleBackground(() => { fallbackRan += 1; }, { delay: 15 });
+  assert.equal(fallback.timers.length, 1);
+  assert.equal(fallback.timers[0].ms, 15);
+  fallback.timers[0].fn();
+  assert.equal(fallbackRan, 1);
 });
 
 test('a failed script load rejects, removes the tag and can be retried', async () => {

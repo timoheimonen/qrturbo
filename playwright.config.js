@@ -12,7 +12,10 @@ module.exports = defineConfig({
   },
   use: {
     baseURL,
-    trace: 'on-first-retry'
+    trace: 'on-first-retry',
+    // Ubuntu 24.04 GitHub runners restrict unprivileged user namespaces via
+    // AppArmor, so Chromium's sandbox must stay off in CI.
+    launchOptions: { chromiumSandbox: !process.env.CI }
   },
   webServer: {
     command: 'node tests/helpers/static-server.js',

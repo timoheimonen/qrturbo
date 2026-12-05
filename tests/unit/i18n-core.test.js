@@ -81,3 +81,49 @@ test('counted strings use the singular variant for exactly one', () => {
   assert.equal(tFi('units.modules', { count: '1' }), '1 moduuli');
   assert.equal(tFi('units.modules', { count: '4' }), '4 moduulia');
 });
+
+test('translatePage skips redundant DOM writes when pre-rendered text already matches', () => {
+  let textWrites = 0;
+  let attrWrites = 0;
+  const makeNode = (attrName, attrVal, initialText, extraAttrs = {}) => ({
+    _text: initialText,
+    _attrs: { [attrName]: attrVal, ...extraAttrs },
+    get textContent() { return this._text; },
+    set textContent(v) { textWrites += 1; this._text = v; },
+    getAttribute(k) { return this._attrs[k] ?? null; },
+    setAttribute(k, v) { attrWrites += 1; this._attrs[k] = String(v); }
+  });
+
+  const matchingText = makeNode('data-i18n', 'actions.download', 'Download');
+  const staleText = makeNode('data-i18n', 'actions.reset', 'Old reset');
+  const matchingPlaceholder = makeNode('data-i18n-placeholder', 'placeholders.url', '', {
+    placeholder: 'e.g., https://www.example.com'
+  });
+
+  const context = {
+    window: {},
+    document: {
+      documentElement: { getAttribute: () => 'en' },
+      addEventListener() {},
+      getElementById: () => null,
+      querySelector: () => null,
+      querySelectorAll(selector) {
+        if (selector === '[data-i18n]') return [matchingText, staleText];
+        if (selector === '[data-i18n-placeholder]') return [matchingPlaceholder];
+        return [];
+      },
+      createElement: () => ({}),
+      head: { appendChild() {} }
+    },
+    localStorage: { getItem: () => null, setItem() {} },
+    console
+  };
+  context.window.window = context.window;
+  vm.createContext(context);
+  vm.runInContext(fs.readFileSync(path.join(i18nDir, 'core.js'), 'utf8'), context);
+
+  context.translatePage();
+  assert.equal(textWrites, 1);
+  assert.equal(staleText.textContent, 'Reset design');
+  assert.equal(attrWrites, 0);
+});
