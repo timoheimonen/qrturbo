@@ -1,7 +1,8 @@
 // The hash suffix fingerprints every entry in PRECACHE_URLS. The PWA integrity
 // test intentionally fails when a precached file changes without a new suffix.
-const CACHE_VERSION = 'v8-0c12c8fb2f9f';
+const CACHE_VERSION = 'v9-53376a835413';
 const STATIC_CACHE = `qrturbo-static-${CACHE_VERSION}`;
+const WORKER_VERSION_QUERY = (self.location && self.location.search) || '';
 
 const PRECACHE_URLS = [
     '/',
@@ -12,7 +13,6 @@ const PRECACHE_URLS = [
     '/css/stage.css',
     '/css/design.css',
     '/css/scan.css',
-    '/css/batch.css',
     '/js/i18n/core.js',
     '/js/qr-code-styling.min.js',
     '/js/lib/bytes.js',
@@ -32,6 +32,7 @@ const PRECACHE_URLS = [
     '/js/app.js',
     '/js/controller.js',
     // Loaded on demand, and by the scan worker.
+    '/css/batch.css',
     '/js/lib/geometry.js',
     '/js/lib/helvetica.js',
     '/js/lib/pdf.js',
@@ -182,6 +183,15 @@ async function freshAsset(request) {
     }
 }
 
+async function cacheFirstAsset(request) {
+    const { pathname } = new URL(request.url);
+    const cached = await cachedPath(pathname);
+    if (cached) {
+        return cached;
+    }
+    return freshAsset(request);
+}
+
 function isHtmlResponse(response) {
     return /text\/html/i.test(response.headers.get('content-type') || '');
 }
@@ -284,6 +294,10 @@ self.addEventListener('fetch', event => {
     }
 
     if (PRECACHE_PATHS.has(url.pathname)) {
-        event.respondWith(freshAsset(request));
+        if (WORKER_VERSION_QUERY && url.search === WORKER_VERSION_QUERY) {
+            event.respondWith(cacheFirstAsset(request));
+        } else {
+            event.respondWith(freshAsset(request));
+        }
     }
 });

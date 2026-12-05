@@ -86,6 +86,7 @@
     let printUrl = null;
     const shareState = { token: 0, snapshot: null, key: '', promise: null, file: null };
     const prefetchedFormats = new Set();
+    const unitFormats = new Map();
 
     // --- Small helpers ---
 
@@ -275,9 +276,15 @@
 
     function formatUnitValue(value, unit) {
         const intlUnit = unit === 'in' ? 'inch' : 'millimeter';
+        const lang = language();
+        const key = `${lang}|${intlUnit}`;
         try {
-            return new Intl.NumberFormat(language(), { style: 'unit', unit: intlUnit, unitDisplay: 'short', maximumFractionDigits: 2 })
-                .format(value);
+            let format = unitFormats.get(key);
+            if (!format) {
+                format = new Intl.NumberFormat(lang, { style: 'unit', unit: intlUnit, unitDisplay: 'short', maximumFractionDigits: 2 });
+                unitFormats.set(key, format);
+            }
+            return format.format(value);
         } catch {
             return `${trimNumber(value, 2)} ${unit}`;
         }
@@ -761,13 +768,13 @@
         return { ...drawing, items: visit(drawing.items || []) };
     }
 
-    function loadVectorModules(format) {
+    function loadVectorModules(format, o = {}) {
         const kit = ui();
         if (!kit || typeof kit.loadScript !== 'function') return Promise.reject(new Error('QRTurboUI is not loaded'));
         return Promise.all([
-            kit.loadScript('/js/lib/geometry.js'),
-            kit.loadScript('/js/lib/helvetica.js'),
-            format === 'eps' ? kit.loadScript('/js/lib/eps.js') : kit.loadScript('/js/lib/pdf.js')
+            kit.loadScript('/js/lib/geometry.js', o),
+            kit.loadScript('/js/lib/helvetica.js', o),
+            kit.loadScript(format === 'eps' ? '/js/lib/eps.js' : '/js/lib/pdf.js', o)
         ]);
     }
 
@@ -782,9 +789,10 @@
         if (!kit || typeof kit.loadScript !== 'function' || typeof document === 'undefined') return;
         prefetchedFormats.add(format);
         const run = () => {
-            loadVectorModules(format).catch(() => prefetchedFormats.delete(format));
+            loadVectorModules(format, { fetchPriority: 'low' }).catch(() => prefetchedFormats.delete(format));
         };
-        if (typeof requestIdleCallback === 'function') requestIdleCallback(run, { timeout: 3000 });
+        if (typeof kit.scheduleBackground === 'function') kit.scheduleBackground(run, { timeout: 3000 });
+        else if (typeof requestIdleCallback === 'function') requestIdleCallback(run, { timeout: 3000 });
         else setTimeout(run, 1000);
     }
 
@@ -819,7 +827,7 @@
     }
 
     async function exportPdfVector(snapshot, o, size, signal) {
-        await loadVectorModules('pdf');
+        await loadVectorModules('pdf', { fetchPriority: 'high' });
         throwIfAborted(signal);
         const drawing = await buildDrawing(snapshot, size, 'pdf', signal);
         const result = await globalThis.QRTurboPdf.write(drawing, {
@@ -869,7 +877,7 @@
 
     async function exportEps(snapshot, o, signal) {
         const size = resolveSize(o);
-        await loadVectorModules('eps');
+        await loadVectorModules('eps', { fetchPriority: 'high' });
         throwIfAborted(signal);
         const drawing = await buildDrawing(snapshot, size, 'eps', signal);
         const text = await globalThis.QRTurboEps.write(drawing, {

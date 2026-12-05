@@ -52,6 +52,7 @@
         fieldTimers: new Map(),
         busy: false,
         shareTimer: null,
+        shareTask: null,
         revealed: false,
         payloadSource: null,
         describeWarned: false,
@@ -829,8 +830,13 @@
     function scheduleSharePrepare() {
         if (!state.support.share) return;
         clearTimeout(state.shareTimer);
+        state.shareTask?.cancel?.();
+        state.shareTask = null;
         state.shareTimer = setTimeout(() => {
-            if (typeof requestIdleCallback === 'function') {
+            const kit = ui();
+            if (kit && typeof kit.scheduleBackground === 'function') {
+                state.shareTask = kit.scheduleBackground(prepareShareNow, { timeout: 2000 });
+            } else if (typeof requestIdleCallback === 'function') {
                 requestIdleCallback(prepareShareNow, { timeout: 2000 });
             } else {
                 prepareShareNow();

@@ -140,6 +140,7 @@ test('every script, stylesheet, lazy script and worker is precached for offline 
 
   const loaderPatterns = [
     /\bloadScript\(\s*'([^']+)'/g,
+    /\bloadStylesheet\(\s*'([^']+)'/g,
     /\bnew Worker\(\s*'([^']+)'/g,
     /\bimportScripts\(\s*'([^']+)'/g
   ];
@@ -200,11 +201,23 @@ test('generated pages are up to date with the template and content', () => {
 });
 
 test('every language and type page has its own URL, language and alternates', () => {
+  const { version } = JSON.parse(fs.readFileSync(path.join(repoRoot, 'package.json'), 'utf8'));
+  assert.match(readPublicFile('index.html'), /<script type="speculationrules">/);
+
   for (const lang of LANGUAGES) {
     for (const page of PAGE_TYPES) {
       const pathname = pagePath(lang, page);
       const html = readPublicFile(`${pathname.slice(1)}index.html`);
       const label = `${lang} ${page.key}`;
+
+      if (lang === 'en') {
+        assert.doesNotMatch(html, /\/js\/i18n\/locales\//, label);
+      } else {
+        assert.ok(
+          html.includes(`<script src="/js/i18n/locales/${lang}.js?v=${version}" defer></script>`),
+          `${label} preloads ${lang}.js`
+        );
+      }
 
       assert.match(html, new RegExp(`<html lang="${htmlLang(lang)}">`), label);
       assert.match(html, new RegExp(`<link rel="canonical" href="https://qrturbo\\.app${pathname}">`), label);
