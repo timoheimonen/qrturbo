@@ -1,6 +1,6 @@
 // The hash suffix fingerprints every entry in PRECACHE_URLS. The PWA integrity
 // test intentionally fails when a precached file changes without a new suffix.
-const CACHE_VERSION = 'v9-53376a835413';
+const CACHE_VERSION = 'v9-4a7101acea0c';
 const STATIC_CACHE = `qrturbo-static-${CACHE_VERSION}`;
 const WORKER_VERSION_QUERY = (self.location && self.location.search) || '';
 

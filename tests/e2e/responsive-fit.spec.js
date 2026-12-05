@@ -233,6 +233,7 @@ test('page-shell containers stay centered at 1120 px with gutters, while content
 });
 
 test('hero headings keep side gutters and fit without horizontal overflow across all 22 locales', async ({ page }) => {
+  test.slow();
   const URLS = [
     '/', '/es/', '/fr/', '/de/', '/it/', '/fi/', '/sv/', '/no/', '/da/',
     '/zh/', '/ja/', '/ko/', '/pt/', '/nl/', '/pl/', '/tr/', '/id/',

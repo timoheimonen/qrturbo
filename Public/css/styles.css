@@ -558,6 +558,12 @@ html:lang(ko) .display {
     color: var(--muted);
 }
 
+.hero .eyebrow,
+.hero .display,
+.hero .lead {
+    overflow-wrap: break-word;
+}
+
 .trust-list {
     display: flex;
     flex-wrap: wrap;
@@ -2621,7 +2627,7 @@ body.content-page footer {
     }
 
     .display {
-        font-size: 1.65rem;
+        font-size: clamp(1.4rem, 7vw, 1.65rem);
     }
 
     .lead {
