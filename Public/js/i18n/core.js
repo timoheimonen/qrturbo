@@ -637,6 +637,12 @@ async function loadLanguage(langCode) {
     return;
   }
 
+  if (window.translations && window.translations[langCode]) {
+    translations[langCode] = window.translations[langCode];
+    loadedLanguages.add(langCode);
+    return;
+  }
+
   if (loadingPromises.has(langCode)) {
     return loadingPromises.get(langCode);
   }
@@ -673,19 +679,23 @@ async function loadLanguage(langCode) {
 // these strings; this keeps runtime-created content in the same language.
 function translatePage() {
   document.querySelectorAll('[data-i18n]').forEach((el) => {
-    el.textContent = t(el.getAttribute('data-i18n'));
+    const value = t(el.getAttribute('data-i18n'));
+    if (el.textContent !== value) el.textContent = value;
   });
 
   document.querySelectorAll('[data-i18n-placeholder]').forEach((el) => {
-    el.setAttribute('placeholder', t(el.getAttribute('data-i18n-placeholder')));
+    const value = t(el.getAttribute('data-i18n-placeholder'));
+    if (el.getAttribute('placeholder') !== value) el.setAttribute('placeholder', value);
   });
 
   document.querySelectorAll('[data-i18n-aria-label]').forEach((el) => {
-    el.setAttribute('aria-label', t(el.getAttribute('data-i18n-aria-label')));
+    const value = t(el.getAttribute('data-i18n-aria-label'));
+    if (el.getAttribute('aria-label') !== value) el.setAttribute('aria-label', value);
   });
 
   document.querySelectorAll('[data-i18n-option]').forEach((el) => {
-    el.textContent = t(el.getAttribute('data-i18n-option'));
+    const value = t(el.getAttribute('data-i18n-option'));
+    if (el.textContent !== value) el.textContent = value;
   });
 
   updateDynamicTranslations();
@@ -767,6 +777,15 @@ function saveLanguagePreference(langCode) {
 
 // Initialize i18n system
 async function initI18n() {
+  if (loadedLanguages.has(currentLang) || (window.translations && window.translations[currentLang])) {
+    if (window.translations && window.translations[currentLang]) {
+      translations[currentLang] = window.translations[currentLang];
+      loadedLanguages.add(currentLang);
+    }
+    translatePage();
+    return;
+  }
+
   try {
     await loadLanguage(currentLang);
   } catch (error) {

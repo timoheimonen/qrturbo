@@ -742,10 +742,13 @@
         state.artwork = null;
     }
 
+    let svgParser = null;
+
     function mountPreview(markup) {
         const container = el('qr-canvas-container');
         if (!container) return;
-        const parsed = new DOMParser().parseFromString(markup, 'image/svg+xml');
+        if (!svgParser) svgParser = new DOMParser();
+        const parsed = svgParser.parseFromString(markup, 'image/svg+xml');
         const root = parsed.documentElement;
         if (!root || root.nodeName.toLowerCase() !== 'svg' || parsed.getElementsByTagName('parsererror').length) {
             throw new Error('The preview SVG could not be parsed');
@@ -1195,13 +1198,20 @@
     }
 
     /**
-     * @description Loads the batch modules on first use and opens the dialog.
+     * @description Loads the batch stylesheet and modules in parallel on
+     * first use and opens the dialog.
      */
     async function openBatch() {
         const ui = globalThis.QRTurboUI;
-        await ui.loadScript('/js/lib/csv.js');
-        await ui.loadScript('/js/lib/zip.js');
-        await ui.loadScript('/js/ui/batch.js');
+        const styleLoad = typeof ui.loadStylesheet === 'function'
+            ? ui.loadStylesheet('/css/batch.css')
+            : Promise.resolve();
+        await Promise.all([
+            styleLoad,
+            ui.loadScript('/js/lib/csv.js', { fetchPriority: 'high' }),
+            ui.loadScript('/js/lib/zip.js', { fetchPriority: 'high' }),
+            ui.loadScript('/js/ui/batch.js', { fetchPriority: 'high' })
+        ]);
         await globalThis.QRTurboBatchUI.open(api);
     }
 

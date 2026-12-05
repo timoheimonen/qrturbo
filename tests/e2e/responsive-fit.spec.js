@@ -156,3 +156,134 @@ test('Print shows only the code sheet, also in engines without :has() @webkit-co
   expect(await visible()).toEqual(['print-sheet']);
   await expect(page.locator('#print-sheet img')).toBeVisible();
 });
+
+test('page-shell containers stay centered at 1120 px with gutters, while content pages keep 680 px footers @webkit-core', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto('/fi/', { waitUntil: 'domcontentloaded' });
+
+  const layout = await page.evaluate(() => {
+    const heroEl = document.querySelector('.hero');
+    const workspaceEl = document.querySelector('.workspace');
+    const infoEl = document.querySelector('.info');
+    const footerEl = document.querySelector('.site-footer');
+    const heroBox = heroEl.getBoundingClientRect();
+    const heroStyle = getComputedStyle(heroEl);
+    const workspaceStyle = getComputedStyle(workspaceEl);
+
+    const containers = [heroEl, workspaceEl, infoEl, footerEl].map(node => {
+      const box = node.getBoundingClientRect();
+      const style = getComputedStyle(node);
+      return {
+        left: box.left,
+        right: box.right,
+        width: box.width,
+        maxWidth: style.maxWidth,
+        paddingLeft: parseFloat(style.paddingLeft),
+        paddingRight: parseFloat(style.paddingRight)
+      };
+    });
+
+    const heroTexts = ['.hero .eyebrow', '.hero .display', '.hero .lead'].map(sel => {
+      const box = document.querySelector(sel).getBoundingClientRect();
+      return { sel, left: box.left, right: box.right };
+    });
+
+    return {
+      heroLeft: heroBox.left,
+      heroRight: heroBox.right,
+      heroContentVisibility: heroStyle.contentVisibility || 'visible',
+      workspaceContentVisibility: workspaceStyle.contentVisibility || 'visible',
+      containers,
+      heroTexts
+    };
+  });
+
+  expect(layout.heroLeft).toBeGreaterThan(100);
+  expect(Math.abs(layout.heroLeft - (1440 - layout.heroRight))).toBeLessThanOrEqual(1);
+  expect(layout.heroContentVisibility).toBe('visible');
+  expect(layout.workspaceContentVisibility).toBe('visible');
+
+  for (const box of layout.containers) {
+    expect(box.maxWidth).toBe('1120px');
+    expect(box.paddingLeft).toBeGreaterThanOrEqual(24);
+    expect(box.paddingRight).toBeGreaterThanOrEqual(24);
+    expect(Math.abs(box.left - layout.heroLeft)).toBeLessThanOrEqual(1);
+    expect(Math.abs(box.right - layout.heroRight)).toBeLessThanOrEqual(1);
+  }
+
+  for (const text of layout.heroTexts) {
+    expect(text.left, text.sel).toBeGreaterThanOrEqual(layout.heroLeft + 23.5);
+    expect(text.right, text.sel).toBeLessThanOrEqual(layout.heroRight - 23.5);
+  }
+
+  await page.goto('/privacy.html', { waitUntil: 'domcontentloaded' });
+  const privacyFooter = await page.evaluate(() => {
+    const box = document.querySelector('body.content-page footer').getBoundingClientRect();
+    const style = getComputedStyle(document.querySelector('body.content-page footer'));
+    return {
+      left: box.left,
+      right: box.right,
+      width: box.width,
+      maxWidth: style.maxWidth
+    };
+  });
+  expect(privacyFooter.maxWidth).toBe('680px');
+  expect(privacyFooter.width).toBeLessThanOrEqual(680.5);
+  expect(Math.abs(privacyFooter.left - (1440 - privacyFooter.right))).toBeLessThanOrEqual(1);
+});
+
+test('hero headings keep side gutters and fit without horizontal overflow across all 22 locales', async ({ page }) => {
+  test.slow();
+  const URLS = [
+    '/', '/es/', '/fr/', '/de/', '/it/', '/fi/', '/sv/', '/no/', '/da/',
+    '/zh/', '/ja/', '/ko/', '/pt/', '/nl/', '/pl/', '/tr/', '/id/',
+    '/zh-hant/', '/cs/', '/ro/', '/hu/', '/el/',
+    '/fi/email-qr-code/', '/no/vcard-qr-code/', '/da/vcard-qr-code/',
+    '/hu/vcard-qr-code/', '/ro/event-qr-code/', '/ja/whatsapp-qr-code/'
+  ];
+
+  for (const url of URLS) {
+    await page.goto(url, { waitUntil: 'domcontentloaded' });
+    for (const [width, height, minGutter] of [[320, 568, 16], [1280, 800, 24]]) {
+      await page.setViewportSize({ width, height });
+      const check = await page.evaluate(() => {
+        const hero = document.querySelector('.hero');
+        const heroBox = hero.getBoundingClientRect();
+        const heroStyle = getComputedStyle(hero);
+        const paddingLeft = parseFloat(heroStyle.paddingLeft);
+        const paddingRight = parseFloat(heroStyle.paddingRight);
+        const innerLeft = heroBox.left + paddingLeft;
+        const innerRight = heroBox.right - paddingRight;
+        const headings = ['.hero .eyebrow', '.hero .display', '.hero .lead'].map(sel => {
+          const el = document.querySelector(sel);
+          const rect = el.getBoundingClientRect();
+          return {
+            sel,
+            scrollWidth: el.scrollWidth,
+            clientWidth: el.clientWidth,
+            left: rect.left,
+            right: rect.right
+          };
+        });
+        return {
+          docScrollWidth: document.documentElement.scrollWidth,
+          innerWidth: window.innerWidth,
+          paddingLeft,
+          paddingRight,
+          innerLeft,
+          innerRight,
+          headings
+        };
+      });
+
+      expect(check.docScrollWidth, `${url} @ ${width}px`).toBeLessThanOrEqual(check.innerWidth);
+      expect(check.paddingLeft, `${url} @ ${width}px`).toBeGreaterThanOrEqual(minGutter);
+      expect(check.paddingRight, `${url} @ ${width}px`).toBeGreaterThanOrEqual(minGutter);
+      for (const h of check.headings) {
+        expect(h.scrollWidth, `${url} ${h.sel} @ ${width}px`).toBeLessThanOrEqual(h.clientWidth + 1);
+        expect(h.left, `${url} ${h.sel} @ ${width}px`).toBeGreaterThanOrEqual(check.innerLeft - 0.5);
+        expect(h.right, `${url} ${h.sel} @ ${width}px`).toBeLessThanOrEqual(check.innerRight + 0.5);
+      }
+    }
+  }
+});

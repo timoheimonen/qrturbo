@@ -15,6 +15,7 @@ const repoRoot = path.resolve(__dirname, '..');
 const publicDir = path.join(repoRoot, 'Public');
 const siteDir = path.join(repoRoot, 'site');
 const ORIGIN = 'https://qrturbo.app';
+const { version: ASSET_VERSION } = JSON.parse(fs.readFileSync(path.join(repoRoot, 'package.json'), 'utf8'));
 
 // English stays at the root; the order matches the language selector.
 const LANGUAGES = [
@@ -106,11 +107,7 @@ function escapeHtml(value) {
 }
 
 function jsonLd(data) {
-  return JSON.stringify(data, null, 4)
-    .replace(/</g, '\\u003c')
-    .split('\n')
-    .map(line => `        ${line}`)
-    .join('\n');
+  return JSON.stringify(data).replace(/</g, '\\u003c');
 }
 
 function htmlLang(lang) {
@@ -221,12 +218,25 @@ function translateTemplate(html, translate) {
   return result;
 }
 
-function renderHead(lang, page, pageContent, content) {
+function renderHeadMeta(lang, page, pageContent) {
   const canonical = pageUrl(lang, page);
   const alternates = LANGUAGES
     .map(code => `    <link rel="alternate" hreflang="${htmlLang(code)}" href="${pageUrl(code, page)}" />`)
     .concat(`    <link rel="alternate" hreflang="x-default" href="${pageUrl('en', page)}" />`)
     .join('\n');
+  const title = escapeHtml(pageContent.title);
+  const description = escapeHtml(pageContent.description);
+
+  return `    <title>${title}</title>
+    <meta name="description" content="${description}">
+    <link rel="canonical" href="${canonical}">
+
+    <!-- Language Alternates (hreflang) -->
+${alternates}`;
+}
+
+function renderHeadExtra(lang, page, pageContent, content) {
+  const canonical = pageUrl(lang, page);
   const title = escapeHtml(pageContent.title);
   const description = escapeHtml(pageContent.description);
 
@@ -265,14 +275,7 @@ function renderHead(lang, page, pageContent, content) {
     }))
   };
 
-  return `    <title>${title}</title>
-    <meta name="description" content="${description}">
-    <link rel="canonical" href="${canonical}">
-
-    <!-- Language Alternates (hreflang) -->
-${alternates}
-
-    <!-- Open Graph Meta Tags -->
+  return `    <!-- Open Graph Meta Tags -->
     <meta property="og:title" content="${title}" />
     <meta property="og:description" content="${description}" />
     <meta property="og:image" content="${ORIGIN}/android-chrome-512x512.png" />
@@ -288,12 +291,13 @@ ${alternates}
     <meta name="twitter:image" content="${ORIGIN}/android-chrome-512x512.png" />
 
     <!-- Structured Data Schema Markup -->
-    <script type="application/ld+json">
-${jsonLd(application)}
-    </script>
-    <script type="application/ld+json">
-${jsonLd(faq)}
-    </script>`;
+    <script type="application/ld+json">${jsonLd(application)}</script>
+    <script type="application/ld+json">${jsonLd(faq)}</script>`;
+}
+
+function renderLocaleScript(lang) {
+  if (lang === 'en') return '';
+  return `\n    <script src="/js/i18n/locales/${lang}.js?v=${ASSET_VERSION}" defer></script>`;
 }
 
 function renderAbout(pageContent) {
@@ -420,7 +424,9 @@ function renderPage(template, lang, page, translate, content) {
     lang: htmlLang(lang),
     homeHref: pagePath(lang, PAGE_TYPES[0]),
     langMenu: renderLangMenu(lang, page, translate),
-    head: renderHead(lang, page, pageContent, content),
+    headMeta: renderHeadMeta(lang, page, pageContent),
+    headExtra: renderHeadExtra(lang, page, pageContent, content),
+    localeScript: renderLocaleScript(lang),
     heroEyebrow: escapeHtml(pageContent.eyebrow),
     heroDisplay: escapeHtml(pageContent.display),
     heroLead: escapeHtml(pageContent.lead),

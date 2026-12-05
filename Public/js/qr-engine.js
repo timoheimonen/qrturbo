@@ -34,6 +34,7 @@
     };
 
     let selfTestResult = null;
+    let svgSerializer = null;
 
     /**
      * @description Races a promise against a timer. The timeout rejects with
@@ -279,9 +280,15 @@
         };
 
         if (type === 'svg') {
-            const blob = await instance.getRawData('svg');
-            if (!blob) throw new Error('The QR code library returned no SVG');
-            result.svgMarkup = stripXmlDeclaration(await blobText(blob));
+            if (instance._svg && instance._svgDrawingPromise && typeof XMLSerializer === 'function') {
+                await instance._svgDrawingPromise;
+                if (!svgSerializer) svgSerializer = new XMLSerializer();
+                result.svgMarkup = svgSerializer.serializeToString(instance._svg);
+            } else {
+                const blob = await instance.getRawData('svg');
+                if (!blob) throw new Error('The QR code library returned no SVG');
+                result.svgMarkup = stripXmlDeclaration(await blobText(blob));
+            }
         } else if (instance._canvas && instance._canvasDrawingPromise) {
             await instance._canvasDrawingPromise;
             result.canvas = instance._canvas;

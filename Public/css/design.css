@@ -182,6 +182,7 @@
     aspect-ratio: 1;
     border-radius: 6px;
     background: var(--surface);
+    contain: layout paint;
     object-fit: contain;
 }
 
