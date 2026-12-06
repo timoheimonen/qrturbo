@@ -106,15 +106,16 @@ test('loadScript sets fetchPriority when given', async () => {
   await loading;
 });
 
-test('loadStylesheet appends the versioned link once, deduplicates and retries failures', async () => {
+test('loadStylesheet appends the versioned link once, sets fetchPriority, deduplicates and retries failures', async () => {
   const { ui, appended } = loadKit();
-  const first = ui.loadStylesheet('/css/batch.css');
+  const first = ui.loadStylesheet('/css/batch.css', { fetchPriority: 'high' });
   const second = ui.loadStylesheet('/css/batch.css');
   assert.equal(first, second);
   assert.equal(appended.length, 1);
   assert.equal(appended[0].tagName, 'LINK');
   assert.equal(appended[0].rel, 'stylesheet');
   assert.equal(appended[0].href, '/css/batch.css?v=2.0.0');
+  assert.equal(appended[0].fetchPriority, 'high');
   appended[0].onerror();
   await assert.rejects(first, /batch\.css/);
   assert.equal(appended[0].removed, true);
@@ -187,6 +188,34 @@ test('scheduleBackground uses scheduler.postTask when available, supports cancel
   assert.equal(fallback.timers[0].ms, 15);
   fallback.timers[0].fn();
   assert.equal(fallbackRan, 1);
+
+  const taskSignalCalls = [];
+  let taskAborted = false;
+  const withTaskController = loadKit({
+    globals: {
+      TaskController: class {
+        constructor(init = {}) {
+          this.signal = { priority: init.priority, aborted: false };
+        }
+        abort() {
+          this.signal.aborted = true;
+          taskAborted = true;
+        }
+      },
+      scheduler: {
+        postTask: (fn, opts) => {
+          taskSignalCalls.push({ fn, opts });
+          return Promise.resolve();
+        }
+      }
+    }
+  });
+  const taskHandle = withTaskController.ui.scheduleBackground(() => {});
+  assert.equal(taskSignalCalls.length, 1);
+  assert.equal(taskSignalCalls[0].opts.priority, undefined);
+  assert.equal(taskSignalCalls[0].opts.signal.priority, 'background');
+  taskHandle.cancel();
+  assert.equal(taskAborted, true);
 });
 
 test('a failed script load rejects, removes the tag and can be retried', async () => {

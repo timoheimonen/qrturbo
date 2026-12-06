@@ -769,14 +769,7 @@
     function ensureScanStylesheet() {
         if (typeof document.querySelector !== 'function') return;
         const preload = document.querySelector('link[rel="preload"][href*="/css/scan.css"]');
-        if (!preload) return;
-        const activate = () => {
-            if (preload.rel === 'preload') preload.rel = 'stylesheet';
-        };
-        if (document.readyState === 'complete') activate();
-        else if (typeof window !== 'undefined' && typeof window.addEventListener === 'function') {
-            window.addEventListener('load', activate, { once: true });
-        }
+        if (preload) preload.rel = 'stylesheet';
     }
 
     function init(app) {

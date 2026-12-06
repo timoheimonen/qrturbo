@@ -2247,6 +2247,10 @@ html:has(> body.has-mobile-bar) {
 
 /* ── Generator links ── */
 
+.type-links {
+    contain-intrinsic-block-size: auto 11rem;
+}
+
 .type-links ul {
     display: flex;
     flex-wrap: wrap;
@@ -2627,7 +2631,7 @@ body.content-page footer {
     }
 
     .display {
-        font-size: clamp(1.4rem, 7vw, 1.65rem);
+        font-size: clamp(1.4rem, 0.7rem + 3.5vw, 1.65rem);
     }
 
     .lead {

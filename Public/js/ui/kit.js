@@ -102,15 +102,22 @@
     function scheduleBackground(fn, o = {}) {
         const scheduler = globalThis.scheduler;
         if (scheduler && typeof scheduler.postTask === 'function') {
-            const controller = typeof AbortController === 'function' ? new AbortController() : null;
-            const opts = controller
-                ? { priority: 'background', signal: controller.signal }
-                : { priority: 'background' };
+            const hasTaskController = typeof globalThis.TaskController === 'function';
+            const controller = hasTaskController
+                ? new globalThis.TaskController({ priority: 'background' })
+                : (typeof AbortController === 'function' ? new AbortController() : null);
+            const opts = hasTaskController
+                ? { signal: controller.signal }
+                : (controller ? { priority: 'background', signal: controller.signal } : { priority: 'background' });
             let cancelled = false;
             Promise.resolve(scheduler.postTask(() => {
                 if (!cancelled) return fn();
                 return undefined;
-            }, opts)).catch(() => {});
+            }, opts)).catch(error => {
+                if (!cancelled && error?.name !== 'AbortError' && error?.message !== 'AbortError') {
+                    console.error('Background task failed:', error);
+                }
+            });
             return {
                 cancel() {
                     cancelled = true;
@@ -163,12 +170,13 @@
      * @description Loads a stylesheet once. Repeated calls for the same path
      * share one promise; a failed load can be retried.
      */
-    function loadStylesheet(path) {
+    function loadStylesheet(path, o = {}) {
         if (!styleLoads.has(path)) {
             styleLoads.set(path, new Promise((resolve, reject) => {
                 const link = document.createElement('link');
                 link.rel = 'stylesheet';
                 link.href = `${path}${ASSET_VERSION_QUERY}`;
+                if (o && o.fetchPriority) link.fetchPriority = o.fetchPriority;
                 link.onload = () => resolve();
                 link.onerror = () => {
                     styleLoads.delete(path);
