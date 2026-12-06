@@ -132,7 +132,8 @@ test('every script, stylesheet, lazy script and worker is precached for offline 
   for (const page of ['site/template.html', 'Public/index.html']) {
     const html = fs.readFileSync(path.join(repoRoot, page), 'utf8');
     for (const match of html.matchAll(/<script\b[^>]*\bsrc="([^"]+)"/g)) add(match[1], page);
-    for (const match of html.matchAll(/<link\b[^>]*\brel="stylesheet"[^>]*>/g)) {
+    for (const match of html.matchAll(/<link\b[^>]*\brel="(?:stylesheet|preload)"[^>]*>/g)) {
+      if (/\brel="preload"/.test(match[0]) && !/\bas="style"/.test(match[0])) continue;
       const href = match[0].match(/\bhref="([^"]+)"/);
       if (href) add(href[1], page);
     }
@@ -231,6 +232,12 @@ test('every language and type page has its own URL, language and alternates', ()
         assert.equal(alternates[htmlLang(code)], `https://qrturbo.app${pagePath(code, page)}`, `${label} -> ${code}`);
       }
       assert.equal(alternates['x-default'], alternates.en, label);
+
+      if (page.key === 'home') {
+        assert.match(html, new RegExp(`<a class="brand" href="${pathname}" aria-current="page">`), label);
+      } else {
+        assert.doesNotMatch(html, /class="brand"[^>]*aria-current=/, label);
+      }
 
       // The page opens on its own QR code type.
       assert.match(html, new RegExp(`id="tab-${page.tab}" class="tab-link active"[^>]*aria-selected="true"`), label);
@@ -345,4 +352,12 @@ test('English pages redirect each browser language to the matching language page
   assert.equal(redirectFor(['xx', 'zh-TW', 'fi']), '/zh-hant/');
   assert.equal(redirectFor(['zh-TW'], 'zh-hant'), '/zh-hant/');
   assert.equal(redirectFor(['zh-TW'], 'en'), null);
+});
+
+test('HTML templates and pages contain no inline event handler attributes', () => {
+  for (const file of ['site/template.html', 'Public/index.html', 'Public/privacy.html', 'Public/terms.html']) {
+    const html = fs.readFileSync(path.join(repoRoot, file), 'utf8');
+    const withoutScripts = html.replace(/<script\b[\s\S]*?<\/script>/gi, '');
+    assert.doesNotMatch(withoutScripts, /<[a-z][^>]*\s+on[a-z]+\s*=/i, file);
+  }
 });
