@@ -423,6 +423,7 @@ function renderPage(template, lang, page, translate, content) {
   const values = {
     lang: htmlLang(lang),
     homeHref: pagePath(lang, PAGE_TYPES[0]),
+    brandCurrent: page.key === 'home' ? ' aria-current="page"' : '',
     langMenu: renderLangMenu(lang, page, translate),
     headMeta: renderHeadMeta(lang, page, pageContent),
     headExtra: renderHeadExtra(lang, page, pageContent, content),

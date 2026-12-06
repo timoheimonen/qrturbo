@@ -5,6 +5,14 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/).
 
+## [2.0.3] - 2026-12-06
+
+### Fixed
+
+- Non-English pages now wait for their deferred locale script before initializing translations instead of making a duplicate locale script request during `interactive` document readiness.
+- Removed the inline `onload` handler from the preloaded scan stylesheet and activate it cleanly from JavaScript before the scan badge appears, preserving strict CSP compatibility and avoiding unstyled badge flashes.
+- Mobile hero display headings combine `rem` and `vw` units in `clamp()` so text scales with user font-size preferences while keeping narrow-screen fit, home-page brand links set `aria-current="page"` so speculation rules do not self-prefetch the current document, and background tasks prefer `TaskController` when available.
+
 ## [2.0.2] - 2026-12-05
 
 ### Changed

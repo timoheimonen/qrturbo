@@ -191,3 +191,22 @@ test('uppercase Greek labels drop the accents', async ({ page }) => {
   expect(eyebrow).toMatch(/[Α-Ω]/);
   expect(eyebrow).not.toMatch(/[ΆΈΉΊΌΎΏάέήίόύώ]/);
 });
+
+test('non-English pages load their locale script once without injecting a duplicate tag @webkit-core', async ({ page }) => {
+  const localeRequests = [];
+  page.on('request', req => {
+    if (req.url().includes('/js/i18n/locales/fi.js')) localeRequests.push(req.url());
+  });
+
+  await page.goto('/fi/');
+  await expect(page.locator('html')).toHaveAttribute('lang', 'fi');
+
+  const domInfo = await page.evaluate(() => ({
+    localeTags: document.querySelectorAll('script[src*="/js/i18n/locales/fi.js"]').length,
+    scanStylesheetReady: Boolean(document.querySelector('link[rel="stylesheet"][href*="/css/scan.css"]'))
+  }));
+
+  expect(localeRequests.length).toBe(1);
+  expect(domInfo.localeTags).toBe(1);
+  expect(domInfo.scanStylesheetReady).toBe(true);
+});

@@ -127,3 +127,42 @@ test('translatePage skips redundant DOM writes when pre-rendered text already ma
   assert.equal(staleText.textContent, 'Reset design');
   assert.equal(attrWrites, 0);
 });
+
+test('deferred startup in interactive readyState waits for DOMContentLoaded without injecting a duplicate locale script', async () => {
+  const appendedScripts = [];
+  const domReadyListeners = [];
+  const context = {
+    window: {},
+    document: {
+      readyState: 'interactive',
+      documentElement: { getAttribute: () => 'fi' },
+      addEventListener(type, fn) {
+        if (type === 'DOMContentLoaded') domReadyListeners.push(fn);
+      },
+      getElementById: () => null,
+      querySelector: () => null,
+      querySelectorAll: () => [],
+      createElement: () => ({}),
+      head: {
+        appendChild(node) {
+          appendedScripts.push(node);
+        }
+      }
+    },
+    localStorage: { getItem: () => null, setItem() {} },
+    console
+  };
+  context.window.window = context.window;
+  vm.createContext(context);
+
+  // Simulate <script defer> execution order: core.js first, then locales/fi.js, then DOMContentLoaded.
+  vm.runInContext(fs.readFileSync(path.join(i18nDir, 'core.js'), 'utf8'), context);
+  assert.equal(appendedScripts.length, 0);
+  assert.equal(domReadyListeners.length, 1);
+
+  vm.runInContext(fs.readFileSync(path.join(i18nDir, 'locales/fi.js'), 'utf8'), context);
+  await domReadyListeners[0]();
+
+  assert.equal(appendedScripts.length, 0);
+  assert.equal(context.t('actions.download'), 'Lataa');
+});

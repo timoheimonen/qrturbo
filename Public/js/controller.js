@@ -1204,7 +1204,7 @@
     async function openBatch() {
         const ui = globalThis.QRTurboUI;
         const styleLoad = typeof ui.loadStylesheet === 'function'
-            ? ui.loadStylesheet('/css/batch.css')
+            ? ui.loadStylesheet('/css/batch.css', { fetchPriority: 'high' })
             : Promise.resolve();
         await Promise.all([
             styleLoad,

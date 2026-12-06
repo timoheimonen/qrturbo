@@ -647,6 +647,28 @@ async function loadLanguage(langCode) {
     return loadingPromises.get(langCode);
   }
 
+  const existingScript = typeof document.querySelector === 'function'
+    ? document.querySelector(`script[src*="/js/i18n/locales/${langCode}.js"]`)
+    : null;
+  if (existingScript && typeof existingScript.addEventListener === 'function') {
+    const waitPromise = new Promise((resolve, reject) => {
+      existingScript.addEventListener('load', () => {
+        if (window.translations && window.translations[langCode]) {
+          translations[langCode] = window.translations[langCode];
+        }
+        loadedLanguages.add(langCode);
+        loadingPromises.delete(langCode);
+        resolve();
+      }, { once: true });
+      existingScript.addEventListener('error', () => {
+        loadingPromises.delete(langCode);
+        reject(new Error(`Language ${langCode} failed to load`));
+      }, { once: true });
+    });
+    loadingPromises.set(langCode, waitPromise);
+    return waitPromise;
+  }
+
   const loadPromise = new Promise((resolve, reject) => {
     const script = document.createElement('script');
     script.src = `/js/i18n/locales/${langCode}.js${assetVersionQuery}`;
@@ -874,12 +896,12 @@ function setupLanguageSelector() {
   });
 }
 
-// Auto-initialize when DOM is ready
-if (document.readyState === 'loading') {
+// Auto-initialize after deferred scripts (including any preloaded locale file) run
+if (document.readyState === 'loading' || document.readyState === 'interactive') {
   document.addEventListener('DOMContentLoaded', async () => {
     await initI18n();
     setupLanguageSelector();
-  });
+  }, { once: true });
 } else {
   (async () => {
     await initI18n();
